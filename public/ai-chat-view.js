@@ -17,15 +17,20 @@ export function createChatView(manager, chat, flow) {
   dialog.id = 'ai-chat';
   dialog.setAttribute('aria-labelledby', 'ai-chat-title');
   dialog.innerHTML =
-    '<div class="ai-chat-header"><div><span class="ai-chat-eyebrow">COVERSHIFT</span><h2 id="ai-chat-title">AI assistant <span aria-hidden="true">✦</span></h2></div><button class="ai-chat-close" type="button" aria-label="Close AI assistant">×</button></div><div class="ai-chat-body"><p class="ai-chat-intro" id="ai-chat-intro"></p><div class="ai-chat-messages" role="log" aria-label="AI conversation" aria-live="polite" aria-relevant="additions"></div><div class="ai-chat-suggestion" hidden></div><p class="ai-chat-status" role="status" tabindex="-1"></p></div><form class="ai-chat-composer"><label for="ai-chat-message">Message AI assistant</label><textarea id="ai-chat-message" rows="1" maxlength="1500" placeholder="Describe a shift, or answer my question…" aria-describedby="ai-chat-privacy"></textarea><div class="ai-chat-controls"><button class="ai-chat-new" type="button">New chat</button><button class="ai-chat-send" type="submit">Send message <span aria-hidden="true">↑</span></button></div><details class="ai-chat-privacy"><summary>Privacy and AI usage</summary><p id="ai-chat-privacy">Chat stays in this tab. Messages and active team names are sent to OpenAI. Avoid sensitive information. Review before saving.</p></details></form>';
+    '<div class="ai-chat-header"><div><span class="ai-chat-eyebrow">COVERSHIFT</span><h2 id="ai-chat-title">AI assistant <span aria-hidden="true">✦</span></h2></div><button class="ai-chat-close" type="button" aria-label="Close AI assistant">×</button></div><div class="ai-chat-body"><p class="ai-chat-intro" id="ai-chat-intro"></p><div class="ai-chat-messages" role="log" aria-label="AI conversation" aria-live="polite" aria-relevant="additions text"></div><div class="ai-chat-suggestion" hidden></div><p class="ai-chat-status" role="status" tabindex="-1"></p></div><form class="ai-chat-composer"><label for="ai-chat-message">Message AI assistant</label><textarea id="ai-chat-message" rows="1" maxlength="1500" placeholder="Describe a shift, or answer my question…" aria-describedby="ai-chat-privacy"></textarea><button class="ai-chat-latest" type="button" hidden>Latest response</button><div class="ai-chat-controls"><button class="ai-chat-new" type="button">New chat</button><button class="ai-chat-send" type="submit">Send message <span aria-hidden="true">↑</span></button></div><details class="ai-chat-privacy"><summary>Privacy and AI usage</summary><p id="ai-chat-privacy">Chat stays in this tab. Messages and active team names are sent to OpenAI. Avoid sensitive information. Review before saving.</p></details></form>';
   document.body.append(launcher, dialog);
   const find = (selector) => dialog.querySelector(selector);
   const messages = find('.ai-chat-messages');
   const card = find('.ai-chat-suggestion');
   const status = find('.ai-chat-status');
+  const cardAnnouncement = element('p', 'ai-response-announcement');
+  cardAnnouncement.setAttribute('role', 'status');
+  status.after(cardAnnouncement);
   const composer = find('textarea');
   const send = find('.ai-chat-send');
   const form = find('form');
+  const latest = find('.ai-chat-latest');
+  const body = find('.ai-chat-body');
   const intro = find('#ai-chat-intro');
   intro.textContent = manager
     ? 'Create a shift or ask about your team’s schedule.'
@@ -36,6 +41,7 @@ export function createChatView(manager, chat, flow) {
       'Chat stays in this tab. Messages are sent to OpenAI; saved shift records stay on this server. Avoid sensitive information. Confirm before requesting.';
   }
   const samples = element('div', 'ai-chat-samples');
+  samples.setAttribute('role', 'group');
   samples.setAttribute('aria-label', 'Suggested messages');
   intro.after(samples);
   function working(value) {
@@ -44,12 +50,30 @@ export function createChatView(manager, chat, flow) {
     find('.ai-chat-controls .ai-chat-new').disabled = value;
   }
   function outcomeText(text) {
+    cardAnnouncement.textContent = '';
     const last = chat.value.messages.at(-1);
     if (last?.role === 'assistant') {
       last.text = text;
       const bubble = messages.lastElementChild;
-      if (bubble?.classList.contains('ai-chat-assistant'))
-        bubble.lastElementChild.replaceWith(assistantReply(text));
+      if (bubble?.classList.contains('ai-chat-assistant')) {
+        const previousReply = bubble.lastElementChild;
+        const reply = assistantReply(text);
+        if (previousReply.open && reply.tagName === 'DETAILS')
+          reply.open = true;
+        previousReply.replaceWith(reply);
+      }
+      // Some handlers unhide the card after setting the outcome. Announce its
+      // summary once the card is visible and the transcript copy is hidden.
+      queueMicrotask(() => {
+        if (
+          dialog.open &&
+          !card.hidden &&
+          card.childElementCount &&
+          chat.value.messages.at(-1) === last &&
+          status.textContent !== text
+        )
+          cardAnnouncement.textContent = text;
+      });
     }
     chat.save();
   }
@@ -134,7 +158,7 @@ export function createChatView(manager, chat, flow) {
   }
   function assistantReply(text) {
     return text.length > 180
-      ? responseDetails('View earlier reply', text)
+      ? responseDetails('Read response', text)
       : element('p', '', text);
   }
   function say(role, text) {
@@ -149,6 +173,7 @@ export function createChatView(manager, chat, flow) {
     bubble.append(
       role === 'assistant' ? assistantReply(text) : element('p', '', text),
     );
+    if (role === 'assistant') bubble.tabIndex = -1;
     messages.append(bubble);
     samples.hidden = true;
     return bubble;
@@ -227,23 +252,57 @@ export function createChatView(manager, chat, flow) {
     event.preventDefault();
     if (!event.repeat && !flow.busy && !send.disabled) form.requestSubmit(send);
   });
+  function latestResponse() {
+    if (!card.hidden && card.childElementCount)
+      return card.querySelector('h3') || card;
+    const last = messages.lastElementChild;
+    return last?.classList.contains('ai-chat-assistant') ? last : null;
+  }
+
+  latest.addEventListener('click', () => {
+    const response = latestResponse();
+    if (!response) return;
+    response.tabIndex = -1;
+    response.focus({ preventScroll: true });
+    body.scrollTop +=
+      response.getBoundingClientRect().top -
+      body.getBoundingClientRect().top -
+      8;
+  });
+
   function syncResponse() {
     const bubbles = [...messages.children];
-    for (const bubble of bubbles) bubble.hidden = false;
     const last = bubbles.at(-1);
-    if (!card.hidden && last?.classList.contains('ai-chat-assistant'))
-      last.hidden = true;
+    const hasCard = !card.hidden && card.childElementCount > 0;
+    for (const bubble of bubbles) {
+      const hidden =
+        hasCard &&
+        bubble === last &&
+        bubble.classList.contains('ai-chat-assistant');
+      if (bubble.hidden !== hidden) bubble.hidden = hidden;
+    }
+    const wasFocused = document.activeElement === latest;
+    latest.hidden = !latestResponse();
+    if (dialog.open && latest.hidden && wasFocused)
+      composer.focus({ preventScroll: true });
   }
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver((changes) => {
     syncResponse();
-    if (dialog.open && !card.hidden)
+    if (
+      dialog.open &&
+      !card.hidden &&
+      changes.some(({ target }) => target === card)
+    )
       requestAnimationFrame(() => revealResponse(card));
   });
+  observer.observe(messages, { childList: true });
   observer.observe(card, {
     childList: true,
     attributes: true,
     attributeFilter: ['hidden'],
   });
+
+  syncResponse();
 
   return {
     launcher,

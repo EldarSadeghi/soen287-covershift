@@ -85,6 +85,7 @@ CS-048 adds 19 deterministic tests. Browser review on port 3056 confirmed “Who
 | CS-070 | Shared record matching for chat workflows | Done | [#159](https://github.com/EldarSadeghi/soen287-covershift/issues/159) | New | [#160](https://github.com/EldarSadeghi/soen287-covershift/pull/160) |
 | CS-071 | Short chat replies | Done | [#161](https://github.com/EldarSadeghi/soen287-covershift/issues/161) | New | [#162](https://github.com/EldarSadeghi/soen287-covershift/pull/162) |
 | CS-072 | Structured fallback for unusual wording | Your review | [#163](https://github.com/EldarSadeghi/soen287-covershift/issues/163) | New | — |
+| CS-073 | Assistant usability and accessibility | Your review | [#165](https://github.com/EldarSadeghi/soen287-covershift/issues/165) | New | — |
 | CS-043 | Deployment and final submission | Todo | [#70](https://github.com/EldarSadeghi/soen287-covershift/issues/70) | CS-040 / CS-018 | — |
 
 CS-001–037, CS-040–042 and CS-044 are complete. CS-045 is the conversation quality follow-up before CS-038 and CS-039. CS-043 final deployment remains last. Each increment requires local user review and explicit merge approval. Stable issue numbers preserve historical task mappings.

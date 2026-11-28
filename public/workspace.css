@@ -230,3 +230,32 @@
 .ai-working-summary-item{padding:6px 0;overflow-wrap:anywhere}
 .ai-chat-quick{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.ai-chat-quick button{font:inherit;font-size:13px;min-height:44px;padding:8px 12px;background:#f3f6ef;border:1px solid #adbdaa;color:#214d3d;border-radius:9px;cursor:pointer}.ai-chat-quick button:focus-visible{outline:2px solid #214d3d;outline-offset:2px}
 .ai-chat-usage{font-size:11px;color:#415a40;margin:10px 0 0}.ai-chat-usage-low{color:#8a4b12;font-weight:650}
+
+/* CS-073: keep the newest response reachable from the composer. */
+.ai-chat-latest {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #28543e;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ai-chat-latest[hidden] { display: none; }
+.ai-chat :is(button, a, summary, textarea, [tabindex="-1"]):focus-visible {
+  outline: 2px solid #214d3d;
+  outline-offset: 3px;
+}
+.ai-chat-suggestion,
+.ai-chat-suggestion :is(h3, h4, button, a),
+.ai-chat-controls button { overflow-wrap: anywhere; }
+.ai-chat-controls { flex-wrap: wrap; }
+@media (max-width: 360px) {
+  .ai-summary-card dl.ai-response-fields { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .ai-response-fields dd { text-align: left; margin: 0 0 8px; }
+}
